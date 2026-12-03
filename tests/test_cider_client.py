@@ -96,6 +96,10 @@ class ClassifyHttpErrorTests(unittest.TestCase):
         error = classify_http_error(502, body)
         self.assertEqual((error.kind, error.message), (HTTP, "Apple Music request failed"))
 
+    def test_structured_error_without_message_falls_back_to_code(self):
+        error = classify_http_error(500, '{"error":{"code":"AMAPI_ERROR"}}')
+        self.assertEqual((error.kind, error.message), (HTTP, "AMAPI_ERROR"))
+
     def test_non_json_body(self):
         error = classify_http_error(500, "<html>oops</html>")
         self.assertEqual((error.kind, error.message), (HTTP, "Cider returned HTTP 500"))

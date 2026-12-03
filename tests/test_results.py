@@ -128,6 +128,13 @@ class SearchPayloadTests(unittest.TestCase):
         self.assertEqual(items[-1]["subtitle"], "Cider took too long to respond")
         self.assertFalse(items[-1]["valid"])
 
+    def test_library_failure_keeps_catalog_and_appends_warning(self):
+        failed = (None, CiderError(HTTP, "Apple Music request failed"))
+        items = results.search_payload("never", failed, self.catalog_ok)["items"]
+        self.assertEqual(len(items), 4)
+        self.assertEqual(items[-1]["title"], "⚠ Library search failed")
+        self.assertEqual(items[-1]["subtitle"], "Apple Music request failed")
+
     def test_both_fail_shows_single_error(self):
         offline = (None, CiderError(OFFLINE, "Cider isn't running"))
         items = results.search_payload("never", offline, offline)["items"]
