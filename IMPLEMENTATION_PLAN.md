@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-03-alfred-cider-design.md`
 
+> **Build note (2026-12-03):** the code blocks for `src/cider.py` and the three test modules were synced to the code as built. Changes from the original plan: `search` checks query length before the token (so `search a` shows "Keep typing…" with no token, as Task 3 Step 5 expects); `play|next|later` turn unexpected exceptions into an "Unexpected error: …" notification line; four tests were added (52 in total, not 48).
+
 ## Global Constraints
 
 - Interpreter: `/usr/bin/python3` (3.9.6). No `match`, no `X | Y` type unions, no third-party packages.
@@ -175,6 +177,10 @@ class ClassifyHttpErrorTests(unittest.TestCase):
         body = '{"error":{"code":"AMAPI_ERROR","message":"Apple Music request failed"}}'
         error = classify_http_error(502, body)
         self.assertEqual((error.kind, error.message), (HTTP, "Apple Music request failed"))
+
+    def test_structured_error_without_message_falls_back_to_code(self):
+        error = classify_http_error(500, '{"error":{"code":"AMAPI_ERROR"}}')
+        self.assertEqual((error.kind, error.message), (HTTP, "AMAPI_ERROR"))
 
     def test_non_json_body(self):
         error = classify_http_error(500, "<html>oops</html>")
@@ -645,6 +651,13 @@ class SearchPayloadTests(unittest.TestCase):
         self.assertEqual(items[-1]["subtitle"], "Cider took too long to respond")
         self.assertFalse(items[-1]["valid"])
 
+    def test_library_failure_keeps_catalog_and_appends_warning(self):
+        failed = (None, CiderError(HTTP, "Apple Music request failed"))
+        items = results.search_payload("never", failed, self.catalog_ok)["items"]
+        self.assertEqual(len(items), 4)
+        self.assertEqual(items[-1]["title"], "⚠ Library search failed")
+        self.assertEqual(items[-1]["subtitle"], "Apple Music request failed")
+
     def test_both_fail_shows_single_error(self):
         offline = (None, CiderError(OFFLINE, "Cider isn't running"))
         items = results.search_payload("never", offline, offline)["items"]
@@ -928,6 +941,11 @@ class SearchCommandTests(unittest.TestCase):
         self.assertEqual(json.loads(output)["items"][0]["title"], "Keep typing…")
         self.assertEqual(client.calls, [])
 
+    def test_short_query_without_token_still_asks_to_keep_typing(self):
+        code, output, tokens_seen = run_main(["search", "a"], {}, FakeClient())
+        self.assertEqual(json.loads(output)["items"][0]["title"], "Keep typing…")
+        self.assertEqual(tokens_seen, [])
+
     def test_missing_token_shows_token_item(self):
         code, output, tokens_seen = run_main(["search", "never"], {}, FakeClient())
         self.assertEqual(json.loads(output)["items"][0]["title"], "Set your Cider app token")
@@ -976,6 +994,17 @@ class ActionCommandTests(unittest.TestCase):
         client = FakeClient(playback_error=CiderError(OFFLINE, "Cider isn't running"))
         code, output, _ = run_main(["play", "songs:1"], TOKEN_ENV, client)
         self.assertEqual((code, output), (1, "Cider isn't running"))
+
+    def test_unexpected_playback_exception_exits_1_with_message(self):
+        unexpected_errors = (
+            UnicodeEncodeError("latin-1", "’", 0, 1, "bad token"),
+            RuntimeError("boom"),
+        )
+        for unexpected_error in unexpected_errors:
+            client = FakeClient(playback_error=unexpected_error)
+            code, output, _ = run_main(["play", "songs:1"], TOKEN_ENV, client)
+            self.assertEqual(code, 1, msg=repr(unexpected_error))
+            self.assertTrue(output.startswith("Unexpected error: "), msg=output)
 
     def test_missing_token_exits_1(self):
         code, output, _ = run_main(["play", "songs:1"], {}, FakeClient())
@@ -1047,9 +1076,6 @@ def _outcome(future):
 
 
 def run_search(client, query):
-    query = query.strip()
-    if len(query) < results.MIN_QUERY_LENGTH:
-        return {"items": [results.keep_typing_item()]}
     with ThreadPoolExecutor(max_workers=2) as pool:
         library_future = pool.submit(client.search_library, query, results.LIBRARY_LIMIT)
         catalog_future = pool.submit(client.search_catalog, query, results.CATALOG_LIMIT)
@@ -1063,11 +1089,14 @@ def _token(env):
 
 
 def search_command(args, env, make_client):
+    query = (args[0] if args else "").strip()
+    if len(query) < results.MIN_QUERY_LENGTH:
+        return {"items": [results.keep_typing_item()]}
     token = _token(env)
     if not token:
         return {"items": [results.token_item()]}
     try:
-        return run_search(make_client(token), args[0] if args else "")
+        return run_search(make_client(token), query)
     except Exception as error:  # Alfred shows nothing on a traceback; surface it as a row.
         return {"items": [results.message_item("Unexpected error", str(error))]}
 
@@ -1079,11 +1108,14 @@ def action_command(action, args, env, make_client):
         return 1, "Set your Cider app token in the workflow configuration"
     try:
         media_type, media_id = results.decode_arg(args[0] if args else "")
-        make_client(token).playback(action, media_type, media_id)
     except ValueError as error:
         return 2, f"Invalid selection: {error}"
+    try:
+        make_client(token).playback(action, media_type, media_id)
     except CiderError as error:
         return 1, error.message
+    except Exception as error:  # A traceback would leave the notification empty.
+        return 1, f"Unexpected error: {error}"
     return 0, CONFIRMATIONS[action].format(env.get("song_name") or "song")
 
 
@@ -1116,7 +1148,7 @@ if __name__ == "__main__":
 - [ ] **Step 4: Run the tests and confirm they pass**
 
 Run: `make test`
-Expected: `Ran 48 tests` … `OK`
+Expected: `Ran 52 tests` … `OK`
 
 - [ ] **Step 5: Smoke-check the CLI by hand**
 
@@ -1476,7 +1508,7 @@ Alfred stores the token in `prefs.plist` inside the workflow folder. With `make 
 - [ ] **Step 5: Run lint, tests, and build, then check the zip contents**
 
 Run: `make build && unzip -l dist/Cider.alfredworkflow`
-Expected: `Ran 48 tests` … `OK`, then `info.plist: OK`, then a listing with exactly `info.plist`, `icon.png`, `src/`, `src/cider.py`, `src/cider_client.py`, `src/results.py` (no `__pycache__`, no `tests/`)
+Expected: `Ran 52 tests` … `OK`, then `info.plist: OK`, then a listing with exactly `info.plist`, `icon.png`, `src/`, `src/cider.py`, `src/cider_client.py`, `src/results.py` (no `__pycache__`, no `tests/`)
 
 Run: `git check-ignore prefs.plist icon.png dist/Cider.alfredworkflow`
 Expected: all three paths printed
