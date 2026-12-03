@@ -1,0 +1,44 @@
+{
+  "data": {
+    "results": {
+      "library-songs": {
+        "href": "/v1/me/library/search?term=never&types=library-songs&limit=8",
+        "data": [
+          {
+            "id": "i.libsong001",
+            "type": "library-songs",
+            "href": "/v1/me/library/songs/i.libsong001",
+            "attributes": {
+              "name": "Never Gonna Give You Up",
+              "artistName": "Rick Astley",
+              "albumName": "Whenever You Need Somebody",
+              "playParams": {
+                "id": "i.libsong001",
+                "kind": "song",
+                "isLibrary": true,
+                "reporting": true,
+                "catalogId": "1000000001"
+              }
+            }
+          },
+          {
+            "id": "i.upload002",
+            "type": "library-songs",
+            "href": "/v1/me/library/songs/i.upload002",
+            "attributes": {
+              "name": "Never Ending Demo",
+              "artistName": "Demo Artist",
+              "playParams": {
+                "id": "i.upload002",
+                "kind": "song",
+                "isLibrary": true,
+                "reporting": false
+              }
+            }
+          }
+        ]
+      }
+    },
+    "meta": {"results": {"order": ["library-songs"], "rawOrder": ["library-songs"]}}
+  }
+}

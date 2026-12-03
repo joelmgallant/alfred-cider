@@ -393,7 +393,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 **Goal:** Pure functions that turn library and catalog responses (or errors) into the Alfred `{"items": [...]}` payload: library first, deduped, limited, with an error row for each failure state.
 **Success Criteria:** All `tests/test_results.py` tests pass. `results.py` performs no I/O.
 **Tests:** `tests/test_results.py`
-**Status:** Not Started
+**Status:** Done
 
 **Files:**
 - Create: `src/results.py`
