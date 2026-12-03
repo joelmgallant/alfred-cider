@@ -45,7 +45,7 @@
 **Goal:** A tested HTTP client that sends the token, builds both search URLs correctly, and turns every failure into a `CiderError` with a kind.
 **Success Criteria:** All `tests/test_cider_client.py` tests pass on `/usr/bin/python3`.
 **Tests:** `tests/test_cider_client.py`
-**Status:** Not Started
+**Status:** Done
 
 **Files:**
 - Create: `Makefile`
