@@ -1142,7 +1142,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 **Goal:** A valid `info.plist`, Makefile targets to link the repo into Alfred for development and to build a `.alfredworkflow`, and a short README.
 **Success Criteria:** `make lint` reports `info.plist: OK`. `make build` produces `dist/Cider.alfredworkflow` containing only `info.plist`, `icon.png`, and `src/*.py`. `git check-ignore prefs.plist` prints `prefs.plist`.
 **Tests:** `make test lint build`, plus listing the zip contents.
-**Status:** Not Started
+**Status:** Done on Linux; make build/link and plutil pending on Mac
 
 **Files:**
 - Create: `info.plist`
