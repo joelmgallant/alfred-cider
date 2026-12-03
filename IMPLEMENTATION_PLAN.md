@@ -850,7 +850,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 **Goal:** `cider.py` routes Alfred's calls: `search` prints Script Filter JSON, `play|next|later` queue a song and print a notification line, and `launch`/`configure` handle the error-row actions.
 **Success Criteria:** All `tests/test_cider.py` tests pass. A manual `PYTHONPATH=src /usr/bin/python3 src/cider.py search a` prints the keep-typing JSON.
 **Tests:** `tests/test_cider.py`
-**Status:** Not Started
+**Status:** Done
 
 **Files:**
 - Create: `src/cider.py`
