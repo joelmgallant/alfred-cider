@@ -60,11 +60,14 @@ def action_command(action, args, env, make_client):
         return 1, "Set your Cider app token in the workflow configuration"
     try:
         media_type, media_id = results.decode_arg(args[0] if args else "")
-        make_client(token).playback(action, media_type, media_id)
     except ValueError as error:
         return 2, f"Invalid selection: {error}"
+    try:
+        make_client(token).playback(action, media_type, media_id)
     except CiderError as error:
         return 1, error.message
+    except Exception as error:  # A traceback would leave the notification empty.
+        return 1, f"Unexpected error: {error}"
     return 0, CONFIRMATIONS[action].format(env.get("song_name") or "song")
 
 

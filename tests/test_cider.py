@@ -116,6 +116,17 @@ class ActionCommandTests(unittest.TestCase):
         code, output, _ = run_main(["play", "songs:1"], TOKEN_ENV, client)
         self.assertEqual((code, output), (1, "Cider isn't running"))
 
+    def test_unexpected_playback_exception_exits_1_with_message(self):
+        unexpected_errors = (
+            UnicodeEncodeError("latin-1", "’", 0, 1, "bad token"),
+            RuntimeError("boom"),
+        )
+        for unexpected_error in unexpected_errors:
+            client = FakeClient(playback_error=unexpected_error)
+            code, output, _ = run_main(["play", "songs:1"], TOKEN_ENV, client)
+            self.assertEqual(code, 1, msg=repr(unexpected_error))
+            self.assertTrue(output.startswith("Unexpected error: "), msg=output)
+
     def test_missing_token_exits_1(self):
         code, output, _ = run_main(["play", "songs:1"], {}, FakeClient())
         self.assertEqual(code, 1)
