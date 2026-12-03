@@ -20,7 +20,9 @@ Extracted from `/Applications/Cider.app/Contents/Resources/app.asar` (Cider 4.0.
 - Base URL `http://localhost:10767`. Auth: request header `apptoken: <token>`. A missing or unknown token returns `403 {"error":"UNAUTHORIZED_APP_TOKEN"}`. Tokens may carry scopes. A token lacking a scope returns `403 {"error":{"code":...}}`.
 - Catalog search: `GET /api/v2/amapi/search?term=<q>&types=songs&limit=<n>`. Cider substitutes the user's storefront server-side.
 - Library search: `GET /api/v2/amapi/raw/v1/me/library/search?term=<q>&types=library-songs&limit=<n>`.
-- v2 amapi responses relay Apple's native response under a v2 `data` envelope. The exact envelope shape is confirmed against a live response during implementation and captured as test fixtures.
+- v2 success envelope is `{"data": <Apple's native response>}`. Song lists therefore sit at `data.results.songs.data` (catalog) and `data.results["library-songs"].data` (library). v2 errors are `{"error": {"code", "message"}}`. A missing scope is `403` with code `INSUFFICIENT_SCOPE` and message `Required scope: <scope>`. The shape is confirmed against a live response in the final smoke test.
+- The raw passthrough only accepts query characters matching `[A-Za-z0-9/_.~$=&%,:+*[\]-]`, so the search term must be fully percent-encoded (`urllib.parse.quote(term, safe="")`).
+- Playback POSTs are fire-and-forget (Cider evaluates JS in its frontend and returns `ok` immediately), so a bad id is only detectable by ear in the smoke test.
 - Playback: `POST /api/v1/playback/play-item`, `/play-next`, `/play-later` with JSON body `{"type": "<type>", "id": "<id>"}`. Both fields must be non-empty and must not contain `'` or `"`. Success returns `{"status":"ok"}`.
 - Types: library songs are `library-songs` (ids like `i.abc123`), catalog songs are `songs` (numeric ids).
 
@@ -51,15 +53,17 @@ Each module has one responsibility. `results.py` does no I/O and holds most of t
 Alfred 5 Workflow Configuration (`userconfigurationconfig`), exposed to scripts as environment variables:
 
 - `cider_token` (text, required): the Cider app token. Never stored in code or git.
-- Keyword (default `cider`): configurable in the same panel.
+- `keyword` (text, default `cider`): used by the Script Filter as `{var:keyword}`.
+
+While developing, the repo is symlinked into Alfred's workflows folder. Alfred writes user configuration (including the token) to `prefs.plist` in the workflow folder, so `prefs.plist` is gitignored.
 
 The token is created in Cider → Settings → Connectivity → Manage External Application Access. It needs playback and amapi access.
 
 ## Data flow
 
-1. User types `cider <query>`. Alfred runs `cider.py search "<query>"`. The script filter uses queue mode with a 0.2s delay after typing stops.
+1. User types `cider <query>`. Alfred runs `cider.py search "<query>"`. The script filter uses "Terminate previous script" and "Automatic after last character typed".
 2. Queries shorter than 2 characters return a single "Keep typing…" item without calling Cider.
-3. Otherwise, library and catalog searches run in parallel (thread pool, two workers), each with a 2-second timeout.
+3. Otherwise, library and catalog searches run in parallel (thread pool, two workers), each with a 3-second timeout.
 4. Merge in `results.py`:
    - Up to 8 library songs first, subtitle prefixed `♥ Library ·`.
    - Then up to 15 catalog songs.
@@ -69,7 +73,7 @@ The token is created in Cider → Settings → Connectivity → Manage External 
    - `arg`: `<type>:<id>`, e.g. `library-songs:i.abc123` or `songs:1440833098`.
    - `mods.cmd.subtitle`: `Play next`. `mods.alt.subtitle`: `Add to end of queue`.
    - `uid`: `<type>:<id>`, so Alfred learns frequently chosen songs.
-6. Action: Alfred runs `cider.py play|next|later <type>:<id>` (Enter → `play`, ⌘ → `next`, ⌥ → `later`). The script POSTs to the matching playback endpoint and prints a one-line confirmation, which an Alfred Post Notification shows (`▶ Playing <song>` / `⏭ Up next: <song>` / `➕ Queued: <song>`). The song name travels to the action in an Alfred item variable.
+6. Action: one Run Script object runs `cider.py "$action" "$1" || true`. Each item and modifier sets the `action` variable (Enter → `play`, ⌘ → `next`, ⌥ → `later`, plus `launch`/`configure` on error items). Explicit ⌘ and ⌥ connections point at the same Run Script. The script POSTs to the matching playback endpoint and prints a one-line confirmation, which an Alfred Post Notification shows (`▶ Playing <song>` / `⏭ Up next: <song>` / `➕ Queued: <song>`). The song name travels to the action in an Alfred item variable.
 
 ## Error handling
 
@@ -77,14 +81,17 @@ Errors appear as non-actionable Alfred items (`valid: false`) unless noted, neve
 
 | Situation | Item shown |
 |---|---|
-| Connection refused / timeout on both calls | "Cider isn't running". Enter opens `/Applications/Cider.app` (valid item with a separate `launch` action) |
+| Connection refused on both calls | "Cider isn't running". Enter opens `/Applications/Cider.app` (valid item with a separate `launch` action) |
 | `cider_token` unset, or 403 `UNAUTHORIZED_APP_TOKEN` | "Set your Cider app token". Enter reveals the workflow in Alfred Preferences (AppleScript `tell application id "com.runningwithcrayons.Alfred" to reveal workflow "<bundleid>"`), where the Configure Workflow button lives |
+| Timeout on both calls | "Cider took too long to respond" |
 | 403 scope error | "Token lacks permission: <code>" |
 | Exactly one search fails | Results from the other search, plus one row "⚠ <library\|catalog> search failed: <reason>" |
 | No results | "No songs found for '<query>'" |
 | Query under 2 chars | "Keep typing…" |
 
-For the action, a failed POST prints an error line that the notification shows (e.g. "Cider isn't running"), and the script exits non-zero.
+For the action, a failed POST prints an error line that the notification shows (e.g. "Cider isn't running"), and the script exits non-zero. The Alfred script appends `|| true` so the line still reaches the notification. The notification only shows when the text is non-empty.
+
+Any unexpected exception during search becomes a single "Unexpected error" item.
 
 ## Testing
 

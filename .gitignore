@@ -2,3 +2,6 @@ __pycache__/
 *.pyc
 *.alfredworkflow
 .DS_Store
+prefs.plist
+icon.png
+dist/
