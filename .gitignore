@@ -3,5 +3,4 @@ __pycache__/
 *.alfredworkflow
 .DS_Store
 prefs.plist
-icon.png
 dist/
