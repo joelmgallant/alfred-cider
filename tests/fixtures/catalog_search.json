@@ -1,0 +1,44 @@
+{
+  "data": {
+    "results": {
+      "songs": {
+        "href": "/v1/catalog/ca/search?term=never&types=songs&limit=15",
+        "data": [
+          {
+            "id": "1000000001",
+            "type": "songs",
+            "href": "/v1/catalog/ca/songs/1000000001",
+            "attributes": {
+              "name": "Never Gonna Give You Up",
+              "artistName": "Rick Astley",
+              "albumName": "Whenever You Need Somebody",
+              "playParams": {"id": "1000000001", "kind": "song"}
+            }
+          },
+          {
+            "id": "1000000002",
+            "type": "songs",
+            "href": "/v1/catalog/ca/songs/1000000002",
+            "attributes": {
+              "name": "Never Enough",
+              "artistName": "Loren Allred",
+              "albumName": "The Greatest Showman",
+              "playParams": {"id": "1000000002", "kind": "song"}
+            }
+          },
+          {
+            "id": "1000000003",
+            "type": "songs",
+            "href": "/v1/catalog/ca/songs/1000000003",
+            "attributes": {
+              "name": "Never Again",
+              "artistName": "Solo Artist",
+              "playParams": {"id": "1000000003", "kind": "song"}
+            }
+          }
+        ]
+      }
+    },
+    "meta": {"results": {"order": ["songs"], "rawOrder": ["songs"]}}
+  }
+}
